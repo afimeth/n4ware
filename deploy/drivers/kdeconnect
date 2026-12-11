@@ -1,0 +1,10 @@
+#!/bin/bash
+# n4ware driver: kdeconnect — ping [MSG] | ring | share URL_OR_FILE | clip
+act=$1; id=$2; shift 2
+case $act in
+  ping)  if [ -n "$1" ]; then exec kdeconnect-cli -d "$id" --ping-msg "$*"; else exec kdeconnect-cli -d "$id" --ping; fi;;
+  ring)  exec kdeconnect-cli -d "$id" --ring;;
+  share) exec kdeconnect-cli -d "$id" --share "$1";;
+  clip)  exec kdeconnect-cli -d "$id" --send-clipboard;;
+  *) echo "kdeconnect: ping [MSG]|ring|share X|clip" >&2; exit 2;;
+esac

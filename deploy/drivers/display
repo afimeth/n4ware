@@ -1,0 +1,48 @@
+#!/bin/bash
+# n4ware driver: display — the logged-in desktop session
+#   shot | thumb [WIDTH] [QUALITY] | record SECONDS | windows | tree [APP] | activate WINDOW_ID | close WINDOW_ID
+act=$1; shift 2
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+[ -z "$WAYLAND_DISPLAY" ] && export WAYLAND_DISPLAY=$(ls $XDG_RUNTIME_DIR 2>/dev/null | grep -m1 '^wayland-[0-9]*$')
+shot() { spectacle -b -n -f -o "$1" >/dev/null 2>&1; [ -s "$1" ]; }
+case $act in
+  shot)
+    f=$(mktemp --suffix=.png); shot "$f" || { sleep 0.5; shot "$f"; }
+    [ -s "$f" ] && cat "$f"; rc=$?; rm -f "$f"; exit $rc;;
+  thumb)
+    # for dashboards: scaled down and JPEG-encoded HERE, so ~100 KB crosses the network instead of a 1-3 MB PNG
+    # (the full PNGs of a wall refreshing every 3 s were 16 Mbit/s of Wi-Fi and 100 ms latency spikes, 2026-12-04)
+    f=$(mktemp --suffix=.png); shot "$f" || { sleep 0.5; shot "$f"; }
+    [ -s "$f" ] && exec /usr/bin/python3 ~/.config/n4ware/drivers/lib/thumb.py "$f" "${1:-1280}" "${2:-70}" --rm
+    rm -f "$f"; exit 1;;
+  record)
+    secs=${1:-5}
+    if command -v gpu-screen-recorder >/dev/null; then
+      # real frame rate, straight from the display plane
+      f=$(mktemp --suffix=.mp4)
+      timeout -s INT "$secs" gpu-screen-recorder -w screen -f 30 -fm cfr -o "$f" >/dev/null 2>&1; sleep 0.4
+      # nodes without a KMS output record through the desktop portal, once its consent has been stored
+      if [ ! -s "$f" ] && [ -s ~/.config/gpu-screen-recorder/restore_token ]; then
+        timeout -s INT "$secs" gpu-screen-recorder -w portal -restore-portal-session yes -f 30 -fm cfr -o "$f" >/dev/null 2>&1; sleep 0.4
+        # no hardware encoder (e.g. an old APU): encode on the CPU at half the rate
+        [ -s "$f" ] || { timeout -s INT "$secs" gpu-screen-recorder -w portal -restore-portal-session yes -f 15 -fm cfr -encoder cpu -k h264 -o "$f" >/dev/null 2>&1; sleep 0.6; }
+      fi
+      [ -s "$f" ] && cat "$f"; rc=$?; rm -f "$f"; [ $rc -eq 0 ] && exit 0
+    fi
+    # fallback: video from repeated screenshots, a frame or two per second
+    d=$(mktemp -d); end=$(( $(date +%s) + secs )); i=0; t0=$(date +%s.%N)
+    while [ $(date +%s) -lt $end ]; do shot "$d/$(printf %05d $i).png" && i=$((i+1)); done
+    [ $i -gt 0 ] || { rm -rf "$d"; echo "no frames captured" >&2; exit 1; }
+    fps=$(awk -v n=$i -v a=$t0 -v b=$(date +%s.%N) 'BEGIN{printf "%.2f", n/(b-a)}')
+    ffmpeg -loglevel error -framerate "$fps" -i "$d/%05d.png" -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -preset veryfast -pix_fmt yuv420p -movflags frag_keyframe+empty_moov -f mp4 - ; rc=$?
+    rm -rf "$d"; echo "$i frames at $fps fps" >&2; exit $rc;;
+  tree) exec /usr/bin/python3 ~/.config/n4ware/drivers/lib/atspi_tree.py "$@";;
+  windows)
+    active=$(kdotool getactivewindow 2>/dev/null)
+    for w in $(kdotool search --name . 2>/dev/null); do
+      printf '%s\t%s\t%s\t%s\n' "$w" "$([ "$w" = "$active" ] && echo active || echo -)" "$(kdotool getwindowgeometry "$w" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^Window [^ ]* //')" "$(kdotool getwindowname "$w" 2>/dev/null)"
+    done;;
+  activate) exec kdotool windowactivate "$1";;
+  close) exec kdotool windowclose "$1";;
+  *) sed -n '2,3p' "$0" >&2; exit 2;;
+esac

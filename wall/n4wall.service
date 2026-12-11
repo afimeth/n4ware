@@ -1,0 +1,12 @@
+[Unit]
+Description=n4wall: every screen and notification of the n4ware mesh on :8749
+After=n4ware.service network-online.target
+Wants=n4ware.service
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/share/n4wall/n4wall.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

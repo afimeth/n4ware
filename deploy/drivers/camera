@@ -1,0 +1,8 @@
+#!/bin/bash
+# n4ware driver: camera — shot (one JPEG frame; the camera light comes on briefly)
+act=$1; dev=$2
+case $act in
+  shot) exec ffmpeg -loglevel error -f v4l2 -i "/dev/$dev" -frames:v 1 -f image2pipe -c:v mjpeg -;;
+  record) exec ffmpeg -loglevel error -f v4l2 -i "/dev/$dev" -t "${3:-5}" -c:v libx264 -preset veryfast -pix_fmt yuv420p -movflags frag_keyframe+empty_moov -f mp4 -;;
+  *) echo "camera: shot|record [SEC]" >&2; exit 2;;
+esac

@@ -1,0 +1,29 @@
+#!/bin/bash
+# n4ware driver: dom — the node's own headless browser (llm-seat Firefox over Marionette).
+# It has no window on the real screen and never touches the owner's focus.
+#   url | nav URL | text [CSS] | html | js 'return ...' | click CSS | type CSS TEXT | key CSS enter|tab|escape
+#   wait CSS [SEC] | shot | snapshot
+act=$1; shift 2
+S=~/.local/share/llm-seat
+if ! (exec 3<>/dev/tcp/127.0.0.1/2828) 2>/dev/null; then
+  "$S/start.sh" >/dev/null 2>&1 </dev/null &
+  for i in $(seq 40); do (exec 3<>/dev/tcp/127.0.0.1/2828) 2>/dev/null && break; sleep 0.5; done
+fi
+case $act in
+  shot) f=$(mktemp --suffix=.png); python3 "$S/seat.py" shot "$f" >/dev/null && cat "$f"; rc=$?; rm -f "$f"; exit $rc;;
+  html) exec python3 "$S/seat.py" js 'return document.documentElement.outerHTML';;
+  snapshot) exec python3 "$S/seat.py" js '
+    const out=[]; let i=0;
+    for (const e of document.querySelectorAll("a[href],button,input,textarea,select,[role=button],[role=link],[role=textbox],[contenteditable=true],h1,h2,h3")) {
+      const r=e.getBoundingClientRect(); if (r.width<2||r.height<2) continue;
+      const cs=getComputedStyle(e); if (cs.visibility==="hidden"||cs.display==="none") continue;
+      e.setAttribute("data-n4", ++i);
+      out.push({n:i, css:`[data-n4="${i}"]`, tag:e.tagName.toLowerCase(), type:e.type||undefined, role:e.getAttribute("role")||undefined,
+        text:(e.innerText||e.value||e.placeholder||e.getAttribute("aria-label")||"").trim().slice(0,80),
+        href:e.href||undefined, x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height)});
+      if (i>=300) break;
+    }
+    return {url:location.href, title:document.title, elements:out};';;
+  url|nav|text|js|click|type|key|wait) exec python3 "$S/seat.py" "$act" "$@";;
+  *) sed -n '2,6p' "$0" >&2; exit 2;;
+esac

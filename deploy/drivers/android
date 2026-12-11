@@ -1,0 +1,19 @@
+#!/system/bin/sh
+# n4ware driver: android — this Android node itself (runs as root on the box)
+#   shot | top | apps | launch PKG | stop PKG | tap X Y | swipe X1 Y1 X2 Y2 [MS] | text T | key CODE | tree | record [SEC] | history [N]
+act=$1; shift 2
+case $act in
+  shot)   exec screencap -p;;
+  top)    dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | sed 's/.* u0 //; s/ .*//';;
+  apps)   exec pm list packages -3;;
+  launch) exec monkey -p "$1" -c android.intent.category.LAUNCHER 1;;
+  stop)   exec am force-stop "$1";;
+  tap)    exec input tap "$1" "$2";;
+  swipe)  exec input swipe "$1" "$2" "$3" "$4" "${5:-200}";;
+  text)   exec input text "$*";;
+  key)    exec input keyevent "$1";;
+  tree)   uiautomator dump /data/local/tmp/.n4w.xml >/dev/null 2>&1; cat /data/local/tmp/.n4w.xml; rm -f /data/local/tmp/.n4w.xml;;
+  record) f=/data/local/tmp/.n4w.mp4; screenrecord --time-limit "${1:-5}" $f >&2; cat $f; rm -f $f;;
+  history) dumpsys usagestats | grep ACTIVITY_RESUMED | tail -n "${1:-15}" | sed -E 's/.*time="([^"]+)".*package=([^ ]+).*/\1 \2/';;
+  *) sed -n '3p' "$0" >&2; exit 2;;
+esac

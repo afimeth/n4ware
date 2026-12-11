@@ -1,0 +1,3 @@
+# n4ware owner seat: let the logged-in user read input events, so the daemon can tell
+# the owner's physical keyboard/mouse apart from the model's "ai.ai vhid" devices.
+KERNEL=="event*", SUBSYSTEM=="input", TAG+="uaccess"

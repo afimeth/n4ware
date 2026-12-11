@@ -1,0 +1,20 @@
+#!/bin/bash
+# n4ware driver: phone.android — ACTION SERIAL [ARGS] (through the node's adb)
+act=$1; S=$2; shift 2
+case $act in
+  shot)   exec adb -s "$S" exec-out screencap -p;;
+  thumb)  adb -s "$S" exec-out screencap -p | /usr/bin/python3 ~/.config/n4ware/drivers/lib/thumb.py - "${1:-1280}" "${2:-70}";;   # small JPEG, encoded on this host
+  tap)    exec adb -s "$S" shell input tap "$1" "$2";;
+  swipe)  exec adb -s "$S" shell input swipe "$1" "$2" "$3" "$4" "${5:-200}";;
+  text)   exec adb -s "$S" shell input text "$(printf %q "$*")";;
+  key)    exec adb -s "$S" shell input keyevent "$1";;
+  launch) exec adb -s "$S" shell monkey -p "$1" -c android.intent.category.LAUNCHER 1;;
+  model)  exec adb -s "$S" shell getprop ro.product.model;;
+  tree)   adb -s "$S" shell uiautomator dump /sdcard/.n4w.xml >/dev/null 2>&1; adb -s "$S" exec-out cat /sdcard/.n4w.xml; adb -s "$S" shell rm -f /sdcard/.n4w.xml;;
+  record) f=$(mktemp --suffix=.mp4)
+          if command -v scrcpy >/dev/null; then scrcpy -s "$S" --no-window --no-audio --record "$f" --time-limit "${1:-5}" >&2
+          else adb -s "$S" shell screenrecord --time-limit "${1:-5}" /sdcard/.n4w.mp4 >&2; adb -s "$S" exec-out cat /sdcard/.n4w.mp4 > "$f"; adb -s "$S" shell rm -f /sdcard/.n4w.mp4; fi
+          [ -s "$f" ] && cat "$f"; rc=$?; rm -f "$f"; exit $rc;;
+  battery) adb -s "$S" shell dumpsys battery | grep -E "level|status|temperature|AC powered|USB powered";;
+  *) echo "phone.android: shot|thumb [W] [Q]|tap X Y|swipe X1 Y1 X2 Y2 [MS]|text T|key CODE|launch PKG|model|tree|record [SEC]|battery" >&2; exit 2;;
+esac

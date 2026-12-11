@@ -1,0 +1,29 @@
+#!/bin/bash
+# n4ware driver: phone.ios — ACTION UDID [ARGS]; coordinates are screenshot pixels
+#   shot | thumb [W] [Q] | tap X Y | hold ... | drag X1 Y1 X2 Y2 | type TEXT | key NAME [N] | launch BUNDLE | tree | press REGEX
+act=$1; U=$2; shift 2
+PY=$(ls ~/.local/share/uv/tools/pymobiledevice3/bin/python ~/.local/share/pymobiledevice3-venv/bin/python 2>/dev/null | head -1)
+case $U in
+  00008030-*) W=750; H=1334;;
+  00008101-*) W=1170; H=2532;;
+  *) # any other iPhone: ask it for its model once, cache the answer
+     C=~/.cache/n4ware/ios-$U.model; mkdir -p ${C%/*}
+     [ -s $C ] || timeout 30 $PY -m pymobiledevice3 lockdown info --udid $U 2>/dev/null | sed -n 's/.*"ProductType": "\(.*\)".*/\1/p' > $C
+     case $(cat $C) in
+       iPhone6,*) W=640; H=1136;;                                                         # 5s
+       iPhone7,2|iPhone8,1|iPhone8,4|iPhone9,[13]|iPhone10,[14]|iPhone12,8|iPhone14,6) W=750; H=1334;;   # 6..8, SE 1/2/3
+       iPhone7,1|iPhone8,2|iPhone9,[24]|iPhone10,[25]) W=1242; H=2208;;                   # Plus
+       *) rm -f $C; echo "unknown screen size for $U" >&2; exit 2;;
+     esac;;
+esac
+CORE=~/.config/n4ware/drivers/lib/iphcore.py
+if [ "$act" = shot ]; then
+  f=$(mktemp --suffix=.png); $PY $CORE $U $W $H shot $f >&2; [ -s $f ] && cat $f; rc=$?; rm -f $f; exit $rc
+fi
+if [ "$act" = thumb ]; then   # thumb [WIDTH] [QUALITY]: small JPEG encoded on this host (see display driver)
+  f=$(mktemp --suffix=.png); $PY $CORE $U $W $H shot $f >&2
+  [ -s $f ] && exec /usr/bin/python3 ~/.config/n4ware/drivers/lib/thumb.py $f "${1:-1280}" "${2:-70}" --rm
+  rm -f $f; exit 1
+fi
+case $act in tree|press) exec timeout 60 $PY ~/.config/n4ware/drivers/lib/iosax.py $U "$act" "$@";; esac
+exec $PY $CORE $U $W $H "$act" "$@"

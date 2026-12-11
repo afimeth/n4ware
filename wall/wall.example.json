@@ -1,0 +1,20 @@
+{
+  "screens": [
+    ["workstation", "workstation", "desk", "display@workstation", "thumb", 3],
+    ["gpu-node", "gpu-node", "desk", "display@gpu-node", "thumb", 3],
+    ["mini-node", "mini-node", "desk", "display:HDMI-A-1@mini-node", "thumb", 4],
+    ["server-node", "server-node", "desk", "display@server-node", "thumb", 4],
+    ["tv-box", "tv-box", "tv", "android@tv-box", "shot", 10],
+    ["iphone-a", "iPhone A", "phone", "phone.ios:iphone-a", "thumb", 5],
+    ["android-phone", "Android phone", "phone", "phone.android:android-phone@workstation", "thumb", 6]
+  ],
+  "linux_notify": [
+    ["workstation", null],
+    ["gpu-node", "gpu-node"],
+    ["server-node", "server-node"]
+  ],
+  "android_notify": [
+    ["android-phone", {"adb": "100.64.0.18:5555"}],
+    ["tv-box", {"n4ware": "exec@tv-box"}]
+  ]
+}

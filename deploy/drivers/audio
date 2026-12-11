@@ -1,0 +1,11 @@
+#!/bin/bash
+# n4ware driver: audio — volume [PERCENT] | mute on|off | play FILE (default sink of the session)
+act=$1; shift 2
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+case $act in
+  volume) [ -n "$1" ] && wpctl set-volume @DEFAULT_AUDIO_SINK@ "$1%"; exec wpctl get-volume @DEFAULT_AUDIO_SINK@;;
+  mute)   case $1 in on) v=1;; off) v=0;; *) v=toggle;; esac; wpctl set-mute @DEFAULT_AUDIO_SINK@ $v; exec wpctl get-volume @DEFAULT_AUDIO_SINK@;;
+  play)   exec pw-play "$1";;
+  record) f=$(mktemp --suffix=.wav); timeout "${1:-5}" pw-record "$f"; [ -s "$f" ] && cat "$f"; rc=$?; rm -f "$f"; exit $rc;;
+  *) echo "audio: volume [PERCENT]|mute on|off|play FILE|record [SEC]" >&2; exit 2;;
+esac

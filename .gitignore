@@ -1,0 +1,6 @@
+target/
+.claude/
+__pycache__/
+deploy/nodes.conf
+deploy/aliases.json
+wall/wall.json
